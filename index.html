@@ -1,0 +1,1524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Anime Diary</title>
+<script>
+  try {
+    var t = localStorage.getItem("animeDiary.theme");
+    if (!t) t = (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", t);
+  } catch (e) { document.documentElement.setAttribute("data-theme", "light"); }
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bangers&family=Special+Elite&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #f4ecd8;
+    --paper-dark: #e8dcc0;
+    --panel: #fffaf0;
+    --field: #ffffff;
+    --ink: #1a1a1a;
+    --line: #1a1a1a;
+    --shadow: #1a1a1a;
+    --muted: #5f5a50;
+    --red: #d7263d;
+    --gold: #e6a817;
+    --rank-s: #d7263d;
+    --rank-a: #e6a817;
+    --rank-b: #2e7d4f;
+    --rank-c: #1b4f8a;
+    --rank-d: #6b6b6b;
+    --display: "Bangers", "Impact", sans-serif;
+    --body: "Special Elite", "Courier New", monospace;
+  }
+  :root[data-theme="dark"] {
+    --paper: #17140f;
+    --paper-dark: #2b261d;
+    --panel: #231f18;
+    --field: #2d281f;
+    --ink: #f0e8d4;
+    --line: #cfc4a6;
+    --shadow: #000000;
+    --muted: #b3a98f;
+    --red: #ff6b7d;
+  }
+  [hidden] { display: none !important; }
+  * { box-sizing: border-box; }
+  html { color-scheme: light; }
+  html[data-theme="dark"] { color-scheme: dark; }
+  body {
+    margin: 0;
+    font-family: var(--body);
+    color: var(--ink);
+    background-color: var(--paper);
+    background-image: radial-gradient(rgba(128,128,128,.14) 1px, transparent 1.2px);
+    background-size: 6px 6px;
+    min-height: 100vh;
+  }
+  :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+  button { font-family: inherit; }
+
+  /* ---------- top bar ---------- */
+  .topbar {
+    position: sticky; top: 0; z-index: 20;
+    display: flex; gap: 12px; align-items: center; flex-wrap: wrap;
+    padding: 10px 16px;
+    background: var(--panel);
+    border-bottom: 3px solid var(--line);
+  }
+  .brand {
+    font-family: var(--display); font-size: 1.6rem; letter-spacing: 2px;
+    color: var(--red); background: none; border: 0; cursor: pointer; padding: 0;
+    text-shadow: 2px 2px 0 var(--shadow);
+  }
+  .searchbox { position: relative; flex: 1 1 260px; min-width: 200px; }
+  .results {
+    position: absolute; left: 0; right: 0; top: calc(100% + 4px);
+    background: var(--panel); border: 3px solid var(--line); box-shadow: 5px 5px 0 var(--shadow);
+    max-height: 60vh; overflow: auto; z-index: 30;
+  }
+  .result {
+    display: flex; gap: 10px; align-items: center; width: 100%; text-align: left;
+    padding: 9px 10px; background: none; border: 0; border-bottom: 2px solid var(--paper-dark);
+    color: var(--ink); cursor: pointer; font-size: .95rem;
+  }
+  .result:hover, .result:focus-visible { background: var(--paper-dark); }
+  .result .rtag { font-family: var(--display); letter-spacing: 1px; font-size: .85rem; padding: 1px 7px; border: 2px solid var(--line); flex: none; }
+  .result .rtag.diary { background: var(--gold); color: #1a1a1a; }
+  .result .rtag.watch { background: #bcd7f2; color: #1a1a1a; }
+  .result .rmeta { color: var(--muted); font-size: .8rem; margin-left: auto; flex: none; }
+  .no-results { padding: 12px; color: var(--muted); }
+
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 24px 16px 60px; }
+
+  /* ---------- shared controls ---------- */
+  input[type="text"], input[type="search"], input[type="number"], input[type="date"], textarea, select {
+    width: 100%;
+    font-family: var(--body); font-size: 1rem;
+    padding: 9px 10px;
+    border: 3px solid var(--line);
+    background: var(--field); color: var(--ink);
+    border-radius: 0;
+  }
+  textarea { min-height: 120px; resize: vertical; }
+  .btn {
+    font-family: var(--display); letter-spacing: 2px; font-size: 1.15rem;
+    padding: 9px 20px;
+    border: 3px solid var(--line);
+    background: var(--rank-s); color: #fff;
+    cursor: pointer; box-shadow: 4px 4px 0 var(--shadow);
+  }
+  .btn:active:not(:disabled) { transform: translate(3px,3px); box-shadow: 1px 1px 0 var(--shadow); }
+  .btn.secondary { background: var(--field); color: var(--ink); }
+  .btn.small { font-size: 1rem; padding: 6px 12px; box-shadow: 3px 3px 0 var(--shadow); }
+  .btn.on { background: var(--gold); color: #1a1a1a; }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .error { color: var(--red); font-weight: bold; min-height: 1.3em; margin: 6px 0 10px; }
+  label.field { display: block; font-weight: bold; margin-bottom: 14px; }
+  label.field > span, .group-label { display: block; margin-bottom: 6px; font-size: .95rem; }
+  label.field small { font-weight: normal; color: var(--muted); }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 520px) { .two-col { grid-template-columns: 1fr; } }
+
+  .panel { background: var(--panel); border: 3px solid var(--line); box-shadow: 6px 6px 0 var(--shadow); padding: 18px; margin-bottom: 28px; }
+
+  /* ---------- rank colors ---------- */
+  .r-S { background: var(--rank-s); color: #fff; }
+  .r-A { background: var(--rank-a); color: #1a1a1a; }
+  .r-B { background: var(--rank-b); color: #fff; }
+  .r-C { background: var(--rank-c); color: #fff; }
+  .r-D { background: var(--rank-d); color: #fff; }
+
+  /* ---------- home / cover ---------- */
+  .cover { text-align: center; padding: 18px 0 8px; }
+  h1.title {
+    font-family: var(--display); font-size: clamp(2.6rem, 9vw, 4.6rem); letter-spacing: 3px; margin: 0;
+    color: var(--red); text-shadow: 3px 3px 0 var(--shadow);
+    transform: rotate(-1.5deg); display: inline-block;
+  }
+  .tagline { margin: 8px 0 26px; color: var(--muted); }
+  .books { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; max-width: 760px; margin: 0 auto 36px; }
+  @media (max-width: 600px) { .books { grid-template-columns: 1fr; } }
+  .bookbtn {
+    position: relative; text-align: left; cursor: pointer;
+    padding: 26px 24px 22px 34px; min-height: 190px;
+    border: 3px solid var(--line); box-shadow: 8px 8px 0 var(--shadow);
+    display: flex; flex-direction: column; gap: 6px; color: #fff;
+    transition: transform .12s;
+  }
+  .bookbtn:hover { transform: translate(-2px,-2px) rotate(-.6deg); }
+  .bookbtn::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 16px; background: rgba(0,0,0,.28); border-right: 3px solid var(--line); }
+  .bookbtn.diary { background: var(--rank-s); }
+  .bookbtn.watch { background: var(--rank-c); }
+  .bk-title { font-family: var(--display); font-size: 2.2rem; letter-spacing: 2px; line-height: 1; }
+  .bk-count { font-size: 1.05rem; font-weight: bold; }
+  .bk-hint { margin-top: auto; font-size: .85rem; opacity: .9; }
+
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; margin-bottom: 26px; }
+  .tile { background: var(--panel); border: 3px solid var(--line); box-shadow: 5px 5px 0 var(--shadow); padding: 12px 14px; }
+  .tile.wide { grid-column: 1 / -1; }
+  .t-label { font-family: var(--display); letter-spacing: 2px; font-size: 1.1rem; color: var(--red); }
+  .t-big { font-family: var(--display); font-size: 3rem; line-height: 1; }
+  .t-sub { font-size: .8rem; color: var(--muted); margin-top: 6px; line-height: 1.5; }
+  .rank-counts { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 8px; }
+  .rank-count { display: flex; align-items: center; gap: 8px; font-family: var(--display); font-size: 1.6rem; }
+  .mini { width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; border: 3px solid var(--line); font-size: 1.2rem; }
+  .tools { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; margin-bottom: 14px; }
+  .note { text-align: center; color: var(--muted); font-size: .85rem; margin: 0; }
+
+  /* ---------- section bars ---------- */
+  .view-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 12px; }
+  .view-head h2 { font-family: var(--display); font-size: 2.2rem; letter-spacing: 2px; margin: 0; color: var(--red); text-shadow: 2px 2px 0 var(--shadow); }
+  .view-head .count { color: var(--muted); }
+  .menubar {
+    display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end;
+    padding: 12px; margin-bottom: 20px;
+    background: var(--panel); border: 3px solid var(--line); box-shadow: 5px 5px 0 var(--shadow);
+  }
+  .menubar .ctl { display: flex; flex-direction: column; gap: 3px; font-size: .75rem; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
+  .menubar select { width: auto; min-width: 140px; padding: 6px 8px; font-size: .9rem; }
+  .menubar .check { flex-direction: row; align-items: center; gap: 6px; text-transform: none; letter-spacing: 0; font-size: .9rem; color: var(--ink); padding-bottom: 8px; }
+  .menubar .check input { width: 18px; height: 18px; accent-color: var(--red); }
+  .menubar .bar-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-left: auto; padding-bottom: 4px; }
+  .banner { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 12px; margin-bottom: 16px; border: 3px dashed var(--line); background: var(--paper-dark); font-weight: bold; }
+
+  /* ---------- the book ---------- */
+  .book { perspective: 2000px; padding: 0 10px 10px 0; }
+  .sheet {
+    position: relative; display: grid; grid-template-columns: 1fr 1fr; min-height: 500px;
+    background: var(--panel); border: 3px solid var(--line);
+    box-shadow: 4px 4px 0 var(--panel), 4px 4px 0 3px var(--line), 8px 8px 0 var(--panel), 8px 8px 0 3px var(--line);
+    transform-origin: left center;
+  }
+  .sheet::after {
+    content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 26px; transform: translateX(-50%);
+    background: linear-gradient(90deg, transparent, rgba(0,0,0,.2), transparent); pointer-events: none;
+  }
+  .pg { padding: 24px; position: relative; min-width: 0; }
+  .pg-left { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .pg-right { display: flex; flex-direction: column; gap: 12px; }
+  .cover-big, .noimg-big { width: 100%; max-width: 290px; aspect-ratio: 2 / 3; border: 3px solid var(--line); box-shadow: 5px 5px 0 var(--shadow); }
+  .cover-big { object-fit: cover; background: var(--paper-dark); }
+  .noimg-big { display: flex; align-items: center; justify-content: center; background: var(--paper-dark); font-family: var(--display); font-size: 1.4rem; color: var(--muted); letter-spacing: 2px; }
+  .stamp {
+    position: absolute; top: 14px; left: 14px; width: 66px; height: 66px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--display); font-size: 2.6rem;
+    border: 3px solid var(--line); transform: rotate(-8deg); box-shadow: 3px 3px 0 var(--shadow);
+  }
+  .star-btn {
+    background: var(--field); border: 3px solid var(--line); cursor: pointer; font-size: 1.5rem; line-height: 1;
+    padding: 4px 12px; color: var(--muted); box-shadow: 3px 3px 0 var(--shadow);
+  }
+  .star-btn[aria-pressed="true"] { color: #1a1a1a; background: var(--gold); }
+  .pageno { margin-top: auto; color: var(--muted); font-size: .85rem; }
+  .pg-right h2 { font-family: var(--display); letter-spacing: 1px; font-size: 2.1rem; line-height: 1.05; margin: 0; word-break: break-word; }
+  .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
+  @media (max-width: 420px) { .facts { grid-template-columns: 1fr; } }
+  .fact b { display: block; font-size: .72rem; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); font-weight: normal; margin-bottom: 2px; }
+  .fact .prog { display: block; font-size: .85rem; margin-top: 3px; }
+  .chip { display: inline-block; padding: 1px 8px; border: 2px solid var(--line); color: #1a1a1a; background: #fff; font-size: .9rem; }
+  .chip.completed { background: #bfe3c9; }
+  .chip.uptodate { background: #bcd7f2; }
+  .chip.dropped { background: #f1b8bd; }
+  .chip.current { background: #f7e0a0; }
+  .chip.na { background: #e4e4e4; color: #555; }
+  .tags { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tag { padding: 1px 9px; border: 2px solid var(--line); background: var(--paper-dark); font-size: .8rem; }
+  .byline { font-size: .9rem; color: var(--muted); }
+  .review {
+    border: 3px solid var(--line); padding: 8px 12px; background-color: var(--field);
+    background-image: repeating-linear-gradient(transparent, transparent 23px, rgba(128,128,128,.3) 24px);
+    line-height: 24px; font-size: .95rem; white-space: pre-wrap; word-break: break-word;
+    flex: 1; min-height: 120px; max-height: 280px; overflow: auto;
+  }
+  .review.empty { color: var(--muted); font-style: italic; }
+  @media (max-width: 760px) {
+    .sheet { grid-template-columns: 1fr; }
+    .sheet::after { display: none; }
+    .pg-left { border-bottom: 3px solid var(--line); padding-top: 90px; }
+    .pg-left .cover-big, .pg-left .noimg-big { max-width: 220px; }
+  }
+  @keyframes outNext { to { transform: rotateY(-90deg); } }
+  @keyframes inNext { from { transform: rotateY(90deg); } to { transform: rotateY(0); } }
+  @keyframes outPrev { to { transform: rotateY(90deg); } }
+  @keyframes inPrev { from { transform: rotateY(-90deg); } to { transform: rotateY(0); } }
+  .sheet.out-next { transform-origin: left center; animation: outNext .22s ease-in forwards; }
+  .sheet.in-next { transform-origin: right center; animation: inNext .26s ease-out; }
+  .sheet.out-prev { transform-origin: right center; animation: outPrev .22s ease-in forwards; }
+  .sheet.in-prev { transform-origin: left center; animation: inPrev .26s ease-out; }
+  @media (prefers-reduced-motion: reduce) { .sheet { animation: none !important; } .bookbtn { transition: none; } }
+
+  .pager { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; margin-top: 24px; }
+  .pager .label { font-weight: bold; min-width: 120px; text-align: center; }
+  .pager .jump { display: flex; gap: 6px; align-items: center; }
+  .pager .jump input { width: 80px; padding: 6px 8px; }
+
+  .empty-state { text-align: center; padding: 50px 10px; color: var(--muted); }
+  .empty-state p { margin: 0 0 16px; font-size: 1.1rem; }
+
+  /* ---------- to-watch ---------- */
+  .watch-form-panel h3 { font-family: var(--display); letter-spacing: 2px; font-size: 1.4rem; margin: 0 0 12px; }
+  .watch-form { display: grid; grid-template-columns: 2fr 2fr 1.5fr 1.2fr auto; gap: 10px; align-items: end; }
+  .watch-form label { font-size: .75rem; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); display: flex; flex-direction: column; gap: 3px; }
+  @media (max-width: 860px) { .watch-form { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 480px) { .watch-form { grid-template-columns: 1fr; } }
+  .watch-actions { display: flex; gap: 8px; }
+  .watch-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+  .watch-item { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; border: 3px solid var(--line); background: var(--panel); padding: 10px 12px; box-shadow: 4px 4px 0 var(--shadow); }
+  .watch-item.pickable { cursor: pointer; }
+  .watch-item.pickable:hover { background: var(--paper-dark); transform: translate(-2px,-2px); }
+  .watch-item.pickable.delete { border-color: var(--red); }
+  .watch-item.flash { animation: flash 1.6s ease-out; }
+  @keyframes flash { 0%, 60% { background: var(--gold); } 100% { background: var(--panel); } }
+  .wmain { flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+  .wtitle { font-weight: bold; font-size: 1.1rem; word-break: break-word; }
+  .pchip { display: inline-block; padding: 1px 9px; border: 2px solid var(--line); font-size: .8rem; color: #1a1a1a; flex: none; }
+  .pchip.p-high { background: #f1b8bd; }
+  .pchip.p-medium { background: #f7e0a0; }
+  .pchip.p-low { background: #e4e4e4; }
+
+  /* ---------- dialogs ---------- */
+  dialog {
+    border: 3px solid var(--line); background: var(--panel); color: var(--ink);
+    box-shadow: 8px 8px 0 var(--shadow); padding: 20px;
+    width: min(760px, 94vw); max-height: 92vh; overflow: auto; font-family: var(--body);
+  }
+  dialog::backdrop { background: rgba(0,0,0,.6); }
+  dialog h2 { font-family: var(--display); letter-spacing: 2px; font-size: 1.8rem; margin: 0 0 14px; color: var(--red); }
+  dialog.small { width: min(440px, 94vw); }
+  .actions { display: flex; gap: 12px; flex-wrap: wrap; }
+  .form-grid { display: grid; grid-template-columns: 190px 1fr; gap: 20px; }
+  @media (max-width: 600px) { .form-grid { grid-template-columns: 1fr; } }
+  .cover-pick {
+    border: 3px dashed var(--line); aspect-ratio: 2 / 3; display: flex; align-items: center; justify-content: center;
+    text-align: center; cursor: pointer; background: var(--paper-dark) center / cover no-repeat;
+    overflow: hidden; max-width: 190px;
+  }
+  .cover-pick span { padding: 10px; font-size: .9rem; }
+  .cover-pick.has-img span { display: none; }
+  .cover-pick input { display: none; }
+  #remove-img { margin-top: 10px; }
+  .rank-picker { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .rank-picker input { position: absolute; opacity: 0; pointer-events: none; }
+  .rank-picker label {
+    width: 50px; height: 50px; display: flex; align-items: center; justify-content: center;
+    font-family: var(--display); font-size: 1.7rem; border: 3px solid var(--line); background: var(--field); cursor: pointer;
+  }
+  .rank-picker input:checked + label { box-shadow: 3px 3px 0 var(--shadow); transform: translate(-1px,-1px); }
+  .rank-picker input:checked + label.r-S { background: var(--rank-s); color: #fff; }
+  .rank-picker input:checked + label.r-A { background: var(--rank-a); color: #1a1a1a; }
+  .rank-picker input:checked + label.r-B { background: var(--rank-b); color: #fff; }
+  .rank-picker input:checked + label.r-C { background: var(--rank-c); color: #fff; }
+  .rank-picker input:checked + label.r-D { background: var(--rank-d); color: #fff; }
+  .rank-picker input:focus-visible + label { outline: 3px solid var(--gold); outline-offset: 2px; }
+  details.more { border: 3px solid var(--line); padding: 10px 12px; margin-bottom: 14px; background: var(--paper-dark); }
+  details.more summary { cursor: pointer; font-weight: bold; margin-bottom: 0; }
+  details.more[open] summary { margin-bottom: 12px; }
+  .from-list { border: 3px dashed var(--line); background: var(--paper-dark); padding: 8px 10px; margin-bottom: 10px; }
+  .contents-list { list-style: none; margin: 0 0 16px; padding: 0; max-height: 60vh; overflow: auto; }
+  .contents-list button {
+    display: flex; gap: 10px; align-items: center; width: 100%; text-align: left; cursor: pointer;
+    padding: 8px 6px; background: none; border: 0; border-bottom: 2px dotted var(--line); color: var(--ink); font-size: 1rem;
+  }
+  .contents-list button:hover { background: var(--paper-dark); }
+  .contents-list .num { width: 2.6em; color: var(--muted); flex: none; }
+  .contents-list .name { flex: 1; word-break: break-word; }
+  .contents-list .mini { width: 28px; height: 28px; font-size: 1rem; flex: none; }
+  #share-canvas-wrap { text-align: center; margin-bottom: 16px; }
+  #share-canvas-wrap canvas { max-width: 100%; max-height: 60vh; border: 3px solid var(--line); }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 100;
+    background: var(--ink); color: var(--paper); padding: 10px 18px; border: 3px solid var(--line); max-width: 92vw;
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <button class="brand" id="brand" type="button">MY ANIME DIARY</button>
+  <div class="searchbox">
+    <input type="search" id="search" placeholder="Search titles..." autocomplete="off" aria-label="Search by title">
+    <div class="results" id="results" hidden></div>
+  </div>
+  <button class="btn small secondary" id="theme-btn" type="button" aria-pressed="false">DARK MODE</button>
+</header>
+
+<main class="wrap">
+
+  <!-- ===== HOME ===== -->
+  <section id="view-home">
+    <div class="cover">
+      <h1 class="title">MY ANIME DIARY</h1>
+      <p class="tagline">Every series. Every rank. Every opinion.</p>
+      <div class="books">
+        <button class="bookbtn diary" id="open-diary" type="button">
+          <span class="bk-title">DIARY</span>
+          <span class="bk-count" id="diary-count"></span>
+          <span class="bk-hint">Flip through every page, one anime at a time</span>
+        </button>
+        <button class="bookbtn watch" id="open-watch" type="button">
+          <span class="bk-title">TO WATCH / READ</span>
+          <span class="bk-count" id="watch-count"></span>
+          <span class="bk-hint">Recommendations and things on your list</span>
+        </button>
+      </div>
+    </div>
+    <section class="stats" id="stats" aria-label="Summary"></section>
+    <div class="tools">
+      <button class="btn secondary" id="share-btn" type="button">SHARE CARD</button>
+      <button class="btn secondary" id="export-btn" type="button">EXPORT BACKUP</button>
+      <button class="btn secondary" id="import-btn" type="button">IMPORT BACKUP</button>
+      <input type="file" id="import-file" accept="application/json,.json" hidden>
+    </div>
+    <p class="note">Your diary is saved in this browser only. Export a backup now and then to keep it safe or move it to another device.</p>
+  </section>
+
+  <!-- ===== DIARY ===== -->
+  <section id="view-diary" hidden>
+    <div class="view-head">
+      <button class="btn small secondary" data-home type="button">&larr; HOME</button>
+      <h2>DIARY</h2>
+      <span class="count" id="d-count"></span>
+    </div>
+    <div class="menubar" role="toolbar" aria-label="Diary menu">
+      <label class="ctl">Sort<select id="d-sort"></select></label>
+      <label class="ctl">Genre<select id="d-genre"></select></label>
+      <label class="ctl">Rank<select id="d-rank"></select></label>
+      <label class="ctl check"><input type="checkbox" id="d-star"> Favorites only</label>
+      <div class="bar-actions">
+        <button class="btn small secondary" id="d-contents" type="button">CONTENTS</button>
+        <button class="btn small" id="d-new" type="button">+ NEW PAGE</button>
+        <button class="btn small secondary" id="d-edit" type="button">EDIT</button>
+        <button class="btn small secondary" id="d-delete" type="button">DELETE</button>
+      </div>
+    </div>
+
+    <div id="d-empty" class="empty-state" hidden>
+      <p id="d-empty-msg">Your diary has no pages yet.</p>
+      <button class="btn" id="d-empty-new" type="button">+ NEW PAGE</button>
+    </div>
+
+    <div id="book-area">
+      <div class="book" id="book"><div class="sheet" id="sheet"></div></div>
+      <div class="pager">
+        <button class="btn" id="prev" type="button">&larr; PREV</button>
+        <span class="label" id="pg-label" aria-live="polite"></span>
+        <button class="btn" id="next" type="button">NEXT &rarr;</button>
+        <span class="jump">
+          <input type="number" id="jump" min="1" placeholder="Page" aria-label="Jump to page number">
+          <button class="btn small secondary" id="jump-go" type="button">GO</button>
+        </span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== TO WATCH ===== -->
+  <section id="view-watch" hidden>
+    <div class="view-head">
+      <button class="btn small secondary" data-home type="button">&larr; HOME</button>
+      <h2>TO WATCH / READ</h2>
+      <span class="count" id="w-count"></span>
+    </div>
+
+    <section class="panel watch-form-panel">
+      <h3 id="w-form-title">ADD TO THE LIST</h3>
+      <form class="watch-form" id="watch-form" autocomplete="off">
+        <label>Title<input type="text" id="w-title" maxlength="120" placeholder="Anime or manga"></label>
+        <label>Genre (separate with /)<input type="text" id="w-genre-in" maxlength="120" placeholder="Action / Fantasy"></label>
+        <label>Recommended by<input type="text" id="w-by" maxlength="60" placeholder="A friend's name"></label>
+        <label>Priority
+          <select id="w-priority">
+            <option value="high">High</option>
+            <option value="medium" selected>Medium</option>
+            <option value="low">Low</option>
+          </select>
+        </label>
+        <div class="watch-actions">
+          <button type="submit" class="btn small" id="w-save">ADD</button>
+          <button type="button" class="btn small secondary" id="w-cancel" hidden>CANCEL</button>
+        </div>
+      </form>
+      <div class="error" id="w-error" role="alert"></div>
+    </section>
+
+    <div class="menubar" role="toolbar" aria-label="To-watch menu">
+      <label class="ctl">Sort<select id="w-sort"></select></label>
+      <label class="ctl">Genre<select id="w-genre"></select></label>
+      <div class="bar-actions">
+        <button class="btn small secondary" id="w-edit" type="button" aria-pressed="false">EDIT</button>
+        <button class="btn small secondary" id="w-delete" type="button" aria-pressed="false">DELETE</button>
+      </div>
+    </div>
+    <div class="banner" id="w-banner" hidden>
+      <span id="w-banner-text"></span>
+      <button class="btn small secondary" id="w-mode-cancel" type="button">CANCEL</button>
+    </div>
+    <ul class="watch-list" id="watch-list"></ul>
+    <div class="empty-state" id="w-empty" hidden><p id="w-empty-msg">Nothing on your list yet.</p></div>
+  </section>
+
+</main>
+
+<!-- ===== ENTRY DIALOG (new + edit) ===== -->
+<dialog id="entry-dialog" aria-labelledby="entry-heading">
+  <form id="entry-form" autocomplete="off">
+    <h2 id="entry-heading">NEW PAGE</h2>
+    <div class="form-grid">
+      <div>
+        <label class="cover-pick" id="cover-pick" title="Click to upload a cover image">
+          <span>Click to add anime image</span>
+          <input type="file" id="image-input" accept="image/*">
+        </label>
+        <button type="button" class="btn small secondary" id="remove-img" hidden>REMOVE IMAGE</button>
+      </div>
+      <div>
+        <label class="field">
+          <span>Title</span>
+          <input type="text" id="title" maxlength="120" placeholder="e.g. Fullmetal Alchemist: Brotherhood">
+        </label>
+        <div class="group-label">Rank</div>
+        <div class="rank-picker" id="rank-picker"></div>
+        <div class="two-col">
+          <label class="field"><span>Anime status</span><select id="anime-status"></select></label>
+          <label class="field"><span>Manga status</span><select id="manga-status"></select></label>
+        </div>
+      </div>
+    </div>
+
+    <label class="field">
+      <span>Review</span>
+      <textarea id="review" placeholder="Write your thoughts here..."></textarea>
+    </label>
+    <label class="field">
+      <span>Genre <small>(separate several with /)</small></span>
+      <input type="text" id="genre" maxlength="120" placeholder="Action / Fantasy / Romance">
+    </label>
+
+    <details class="more" id="more">
+      <summary>More details</summary>
+      <div class="two-col">
+        <label class="field"><span>Score out of 10</span><input type="number" id="score" min="0" max="10" step="0.5" placeholder="e.g. 8.5"></label>
+        <label class="field"><span>Date finished</span><input type="date" id="finished"></label>
+      </div>
+      <div class="two-col">
+        <label class="field"><span>Anime progress</span><input type="text" id="anime-progress" maxlength="40" placeholder="e.g. ep 14/24"></label>
+        <label class="field"><span>Manga progress</span><input type="text" id="manga-progress" maxlength="40" placeholder="e.g. ch 120"></label>
+      </div>
+      <label class="field"><span>Recommended by</span><input type="text" id="by" maxlength="60" placeholder="A friend's name"></label>
+    </details>
+
+    <div class="from-list" id="from-list" hidden>Moving an item from your to-watch list. It will be removed from the list once you add this page.</div>
+    <div class="error" id="error" role="alert"></div>
+    <div class="actions">
+      <button type="submit" class="btn" id="save-btn">ADD TO DIARY</button>
+      <button type="button" class="btn secondary" id="cancel-btn">CANCEL</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- ===== CONTENTS ===== -->
+<dialog id="contents-dialog" aria-labelledby="contents-heading">
+  <h2 id="contents-heading">CONTENTS</h2>
+  <ol class="contents-list" id="contents-list"></ol>
+  <button type="button" class="btn secondary" id="contents-close">CLOSE</button>
+</dialog>
+
+<!-- ===== CONFIRM ===== -->
+<dialog id="confirm-dialog" class="small" aria-labelledby="confirm-heading">
+  <h2 id="confirm-heading">ARE YOU SURE?</h2>
+  <p id="confirm-msg"></p>
+  <div class="actions">
+    <button type="button" class="btn" id="confirm-ok">DELETE</button>
+    <button type="button" class="btn secondary" id="confirm-cancel">CANCEL</button>
+  </div>
+</dialog>
+
+<!-- ===== SHARE CARD ===== -->
+<dialog id="share-dialog" aria-labelledby="share-heading">
+  <h2 id="share-heading">SHARE CARD</h2>
+  <div id="share-canvas-wrap"></div>
+  <div class="actions">
+    <button type="button" class="btn" id="share-download">DOWNLOAD IMAGE</button>
+    <button type="button" class="btn secondary" id="share-close">CLOSE</button>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* =====================================================
+     constants and helpers
+     ===================================================== */
+  const KEYS = { entries: "animeDiary.v1", watch: "animeDiary.watchlist.v1", theme: "animeDiary.theme" };
+  const RANKS = ["S", "A", "B", "C", "D"];
+  const STATUS = [
+    { value: "completed", label: "Completed", cls: "completed" },
+    { value: "uptodate", label: "Up to date", cls: "uptodate" },
+    { value: "dropped", label: "Dropped", cls: "dropped" },
+    { value: "current", label: "Currently watching", labelManga: "Currently reading", cls: "current" },
+    { value: "na", label: "Not applicable", cls: "na" }
+  ];
+  const PRIORITY = { high: 0, medium: 1, low: 2 };
+  const PRIORITY_LABEL = { high: "High", medium: "Medium", low: "Low" };
+  const IMG_RE = /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+\/=]+$/;
+
+  const $ = (id) => document.getElementById(id);
+  function el(tag, cls, text) {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const reduceMotion = () => window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function readList(key) {
+    try { const v = JSON.parse(localStorage.getItem(key) || "[]"); return Array.isArray(v) ? v : []; }
+    catch (e) { return []; }
+  }
+  function writeJSON(key, val) {
+    try { localStorage.setItem(key, JSON.stringify(val)); return true; } catch (e) { return false; }
+  }
+
+  let toastTimer = null;
+  function toast(msg) {
+    const t = $("toast");
+    t.textContent = msg; t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.hidden = true; }, 3500);
+  }
+
+  /* ----- genres: typed with "/", case ignored, stored tidy ----- */
+  function normGenres(input) {
+    const parts = Array.isArray(input) ? input : String(input || "").split("/");
+    const seen = {}, out = [];
+    parts.forEach((p) => {
+      const g = String(p).replace(/\s+/g, " ").trim().slice(0, 40);
+      if (!g) return;
+      const key = g.toLowerCase();
+      if (seen[key]) return;
+      seen[key] = true;
+      out.push(key.charAt(0).toUpperCase() + key.slice(1));
+    });
+    return out;
+  }
+  const hasGenre = (item, key) => item.genre.some((g) => g.toLowerCase() === key);
+
+  /* ----- normalise stored / imported data ----- */
+  const validStatus = (v, d) => (STATUS.some((s) => s.value === v) ? v : d);
+  function normEntry(e) {
+    if (!e || typeof e !== "object") return null;
+    const title = String(e.title || "").trim().slice(0, 120);
+    if (!title) return null;
+    let score = (e.score === "" || e.score == null) ? null : Number(e.score);
+    if (score != null && (isNaN(score) || score < 0 || score > 10)) score = null;
+    return {
+      id: String(e.id || uid()),
+      title,
+      rank: RANKS.indexOf(e.rank) >= 0 ? e.rank : "C",
+      anime: validStatus(e.anime, "na"),
+      manga: validStatus(e.manga, "na"),
+      review: String(e.review || "").slice(0, 5000),
+      image: (typeof e.image === "string" && IMG_RE.test(e.image)) ? e.image : "",
+      genre: normGenres(e.genre),
+      score,
+      finished: /^\d{4}-\d{2}-\d{2}$/.test(e.finished || "") ? e.finished : "",
+      animeProgress: String(e.animeProgress || "").slice(0, 40),
+      mangaProgress: String(e.mangaProgress || "").slice(0, 40),
+      by: String(e.by || "").slice(0, 60),
+      starred: !!e.starred,
+      added: Number(e.added) || Date.now()
+    };
+  }
+  function normWatch(w) {
+    if (!w || typeof w !== "object") return null;
+    const title = String(w.title || "").trim().slice(0, 120);
+    if (!title) return null;
+    return {
+      id: String(w.id || uid()),
+      title,
+      priority: PRIORITY[w.priority] != null ? w.priority : "medium",
+      genre: normGenres(w.genre),
+      by: String(w.by || "").slice(0, 60),
+      added: Number(w.added) || Date.now()
+    };
+  }
+
+  let entries = readList(KEYS.entries).map(normEntry).filter(Boolean);
+  let watch = readList(KEYS.watch).map(normWatch).filter(Boolean);
+  const saveEntries = () => writeJSON(KEYS.entries, entries);
+  const saveWatch = () => writeJSON(KEYS.watch, watch);
+
+  function statusInfo(v) { return STATUS.find((s) => s.value === v) || STATUS[4]; }
+  function statusLabel(v, kind) {
+    const s = statusInfo(v);
+    return (kind === "manga" && s.labelManga) ? s.labelManga : s.label;
+  }
+
+  /* ----- generic select helpers ----- */
+  function fillSelect(sel, pairs, value) {
+    sel.textContent = "";
+    pairs.forEach((p) => sel.appendChild(new Option(p[1], p[0])));
+    if (value != null) sel.value = value;
+  }
+  function genreOptions(items) {
+    const m = {};
+    items.forEach((i) => i.genre.forEach((g) => { const k = g.toLowerCase(); if (!m[k]) m[k] = g; }));
+    return Object.keys(m).sort().map((k) => [k, m[k]]);
+  }
+  function fillGenreSelect(sel, items, current) {
+    const opts = genreOptions(items);
+    fillSelect(sel, [["", "All genres"]].concat(opts));
+    sel.value = opts.some((o) => o[0] === current) ? current : "";
+    return sel.value;
+  }
+
+  /* =====================================================
+     theme
+     ===================================================== */
+  function applyTheme(t) {
+    document.documentElement.setAttribute("data-theme", t);
+    $("theme-btn").textContent = t === "dark" ? "LIGHT MODE" : "DARK MODE";
+    $("theme-btn").setAttribute("aria-pressed", String(t === "dark"));
+  }
+  applyTheme(document.documentElement.getAttribute("data-theme") || "light");
+  $("theme-btn").addEventListener("click", () => {
+    const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+    applyTheme(next);
+    try { localStorage.setItem(KEYS.theme, next); } catch (e) { /* ignore */ }
+  });
+
+  /* =====================================================
+     views / routing
+     ===================================================== */
+  const VIEWS = ["home", "diary", "watch"];
+  let currentView = "home";
+
+  function show(view) {
+    currentView = VIEWS.indexOf(view) >= 0 ? view : "home";
+    VIEWS.forEach((v) => { $("view-" + v).hidden = v !== currentView; });
+    closeResults();
+    if (currentView === "home") renderHome();
+    if (currentView === "diary") renderDiary();
+    if (currentView === "watch") renderWatch();
+    window.scrollTo(0, 0);
+  }
+  function go(view) {
+    const target = view === "home" ? "" : view;
+    if (location.hash.slice(1) === target) show(view);
+    else location.hash = target;
+  }
+  window.addEventListener("hashchange", () => show(location.hash.slice(1) || "home"));
+  $("brand").addEventListener("click", () => go("home"));
+  document.querySelectorAll("[data-home]").forEach((b) => b.addEventListener("click", () => go("home")));
+  $("open-diary").addEventListener("click", () => go("diary"));
+  $("open-watch").addEventListener("click", () => go("watch"));
+
+  /* =====================================================
+     home: summary tiles
+     ===================================================== */
+  function countStatus(key) {
+    const c = { completed: 0, uptodate: 0, dropped: 0, current: 0, na: 0 };
+    entries.forEach((e) => { c[e[key]]++; });
+    return c;
+  }
+  function tile(label, big, sub, wide) {
+    const t = el("div", "tile" + (wide ? " wide" : ""));
+    t.appendChild(el("div", "t-label", label));
+    if (big !== null) t.appendChild(el("div", "t-big", String(big)));
+    if (sub) t.appendChild(el("div", "t-sub", sub));
+    return t;
+  }
+  function breakdown(c, verb) {
+    return c.completed + " completed · " + c.uptodate + " up to date · " + c.dropped + " dropped · " + c.current + " " + verb;
+  }
+  function topGenres(n) {
+    const m = {};
+    entries.forEach((e) => e.genre.forEach((g) => {
+      const k = g.toLowerCase();
+      if (!m[k]) m[k] = { name: g, n: 0 };
+      m[k].n++;
+    }));
+    return Object.keys(m).map((k) => m[k]).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name)).slice(0, n);
+  }
+  function renderHome() {
+    $("diary-count").textContent = entries.length === 1 ? "1 page" : entries.length + " pages";
+    $("watch-count").textContent = watch.length === 0 ? "Nothing waiting" : watch.length + " waiting";
+
+    const box = $("stats");
+    box.textContent = "";
+    const a = countStatus("anime"), m = countStatus("manga");
+    const total = (c) => c.completed + c.uptodate + c.dropped + c.current;
+    const year = String(new Date().getFullYear());
+    box.appendChild(tile("DIARY PAGES", entries.length, ""));
+    box.appendChild(tile("ANIME WATCHED", total(a), breakdown(a, "watching")));
+    box.appendChild(tile("MANGA READ", total(m), breakdown(m, "reading")));
+    box.appendChild(tile("TO WATCH", watch.length, "on your list"));
+    box.appendChild(tile("FAVORITES", entries.filter((e) => e.starred).length, "starred pages"));
+    box.appendChild(tile("FINISHED THIS YEAR", entries.filter((e) => e.finished.slice(0, 4) === year).length, year));
+
+    const tg = topGenres(5);
+    box.appendChild(tile("TOP GENRES", null, tg.length ? tg.map((g) => g.name + " × " + g.n).join(" · ") : "Add genres to your pages to see them here", true));
+
+    const ranks = tile("BY RANK", null, "", true);
+    const row = el("div", "rank-counts");
+    RANKS.forEach((r) => {
+      const item = el("div", "rank-count");
+      item.appendChild(el("span", "mini r-" + r, r));
+      item.appendChild(el("span", "", "× " + entries.filter((e) => e.rank === r).length));
+      row.appendChild(item);
+    });
+    ranks.appendChild(row);
+    box.appendChild(ranks);
+  }
+
+  /* =====================================================
+     search (top bar, every page)
+     ===================================================== */
+  function closeResults() { $("results").hidden = true; }
+  function runSearch() {
+    const q = $("search").value.trim().toLowerCase();
+    const box = $("results");
+    box.textContent = "";
+    if (!q) { box.hidden = true; return; }
+    const hits = [];
+    entries.forEach((e) => { if (e.title.toLowerCase().includes(q)) hits.push({ kind: "diary", item: e }); });
+    watch.forEach((w) => { if (w.title.toLowerCase().includes(q)) hits.push({ kind: "watch", item: w }); });
+    hits.sort((x, y) => {
+      const sx = x.item.title.toLowerCase().startsWith(q) ? 0 : 1, sy = y.item.title.toLowerCase().startsWith(q) ? 0 : 1;
+      return sx - sy || x.item.title.localeCompare(y.item.title);
+    });
+    if (!hits.length) box.appendChild(el("div", "no-results", "No matches for “" + $("search").value.trim() + "”"));
+    hits.slice(0, 8).forEach((h) => {
+      const b = el("button", "result");
+      b.type = "button";
+      b.appendChild(el("span", "rtag " + h.kind, h.kind === "diary" ? "DIARY" : "TO WATCH"));
+      b.appendChild(el("span", "", h.item.title));
+      b.appendChild(el("span", "rmeta", h.kind === "diary" ? "Rank " + h.item.rank : PRIORITY_LABEL[h.item.priority] + " priority"));
+      b.addEventListener("click", () => openHit(h));
+      box.appendChild(b);
+    });
+    box.hidden = false;
+  }
+  function openHit(h) {
+    $("search").value = "";
+    closeResults();
+    if (h.kind === "diary") openDiaryAt(h.item.id);
+    else openWatchAt(h.item.id);
+  }
+  $("search").addEventListener("input", runSearch);
+  $("search").addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { $("search").value = ""; closeResults(); }
+    if (e.key === "Enter") { const first = $("results").querySelector(".result"); if (first) first.click(); }
+  });
+  document.addEventListener("click", (e) => { if (!e.target.closest(".searchbox")) closeResults(); });
+
+  /* =====================================================
+     DIARY (the book)
+     ===================================================== */
+  const dState = { sort: "newest", genre: "", rank: "", starOnly: false, index: 0, busy: false };
+  const D_SORTS = [
+    ["newest", "Newest first"], ["oldest", "Oldest first"], ["rank", "Rank (S to D)"], ["title", "Title (A to Z)"],
+    ["score", "Score (high to low)"], ["finished", "Date finished"], ["genre", "Genre (A to Z)"], ["starred", "Favorites first"]
+  ];
+  const rankIdx = (r) => RANKS.indexOf(r);
+  const genreKey = (i) => (i.genre.length ? i.genre[0].toLowerCase() : "\uffff");
+  const byTitle = (a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: "base" });
+  const D_CMP = {
+    newest: (a, b) => b.added - a.added,
+    oldest: (a, b) => a.added - b.added,
+    rank: (a, b) => rankIdx(a.rank) - rankIdx(b.rank) || b.added - a.added,
+    title: byTitle,
+    score: (a, b) => (b.score == null ? -1 : b.score) - (a.score == null ? -1 : a.score) || b.added - a.added,
+    finished: (a, b) => b.finished.localeCompare(a.finished) || b.added - a.added,
+    genre: (a, b) => genreKey(a).localeCompare(genreKey(b)) || byTitle(a, b),
+    starred: (a, b) => (b.starred ? 1 : 0) - (a.starred ? 1 : 0) || b.added - a.added
+  };
+  function getDiaryList() {
+    const l = entries.filter((e) =>
+      (!dState.genre || hasGenre(e, dState.genre)) &&
+      (!dState.rank || e.rank === dState.rank) &&
+      (!dState.starOnly || e.starred));
+    l.sort(D_CMP[dState.sort]);
+    return l;
+  }
+  function currentEntry() { return getDiaryList()[dState.index] || null; }
+
+  function formatDate(iso) {
+    const p = iso.split("-");
+    return new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  }
+  function fact(label, valueNode, progress) {
+    const f = el("div", "fact");
+    f.appendChild(el("b", "", label));
+    f.appendChild(valueNode);
+    if (progress) f.appendChild(el("span", "prog", progress));
+    return f;
+  }
+  function statusChip(value, kind) {
+    return el("span", "chip " + statusInfo(value).cls, statusLabel(value, kind));
+  }
+
+  function buildSpread(e, n, total) {
+    const frag = document.createDocumentFragment();
+
+    const left = el("div", "pg pg-left");
+    left.appendChild(el("div", "stamp r-" + e.rank, e.rank));
+    if (e.image) {
+      const img = el("img", "cover-big");
+      img.alt = e.title + " cover"; img.src = e.image;
+      left.appendChild(img);
+    } else {
+      left.appendChild(el("div", "noimg-big", "NO IMAGE"));
+    }
+    const star = el("button", "star-btn", e.starred ? "★" : "☆");
+    star.type = "button";
+    star.setAttribute("aria-pressed", String(e.starred));
+    star.setAttribute("aria-label", e.starred ? "Remove from favorites" : "Mark as favorite");
+    star.addEventListener("click", () => {
+      e.starred = !e.starred;
+      if (!saveEntries()) { e.starred = !e.starred; toast("Browser storage is full."); return; }
+      const list = getDiaryList();
+      const i = list.indexOf(e);
+      dState.index = i >= 0 ? i : Math.min(dState.index, Math.max(0, list.length - 1));
+      renderDiary();
+    });
+    left.appendChild(star);
+    left.appendChild(el("div", "pageno", "— " + n + " —"));
+    frag.appendChild(left);
+
+    const right = el("div", "pg pg-right");
+    right.appendChild(el("h2", "", e.title));
+    const facts = el("div", "facts");
+    facts.appendChild(fact("Anime", statusChip(e.anime, "anime"), e.animeProgress));
+    facts.appendChild(fact("Manga", statusChip(e.manga, "manga"), e.mangaProgress));
+    if (e.score != null) facts.appendChild(fact("Score", el("span", "", e.score + " / 10")));
+    if (e.finished) facts.appendChild(fact("Finished", el("span", "", formatDate(e.finished))));
+    right.appendChild(facts);
+    if (e.genre.length) {
+      const tags = el("div", "tags");
+      e.genre.forEach((g) => tags.appendChild(el("span", "tag", g)));
+      right.appendChild(tags);
+    }
+    if (e.by) right.appendChild(el("div", "byline", "Recommended by " + e.by));
+    right.appendChild(el("div", "review" + (e.review ? "" : " empty"), e.review || "No review written."));
+    frag.appendChild(right);
+    return frag;
+  }
+
+  function renderPage(list) {
+    list = list || getDiaryList();
+    const e = list[dState.index];
+    const sheet = $("sheet");
+    sheet.textContent = "";
+    sheet.appendChild(buildSpread(e, dState.index + 1, list.length));
+    $("pg-label").textContent = "Page " + (dState.index + 1) + " of " + list.length;
+    $("jump").max = list.length;
+    $("jump").value = "";
+    $("prev").disabled = dState.index <= 0;
+    $("next").disabled = dState.index >= list.length - 1;
+  }
+
+  function renderDiary() {
+    dState.genre = fillGenreSelect($("d-genre"), entries, dState.genre);
+    $("d-sort").value = dState.sort;
+    $("d-rank").value = dState.rank;
+    $("d-star").checked = dState.starOnly;
+
+    const list = getDiaryList();
+    const has = list.length > 0;
+    $("d-empty").hidden = has;
+    $("book-area").hidden = !has;
+    $("d-edit").disabled = !has;
+    $("d-delete").disabled = !has;
+    $("d-contents").disabled = !has;
+    $("d-count").textContent = entries.length
+      ? (list.length === entries.length ? entries.length + (entries.length === 1 ? " page" : " pages") : list.length + " of " + entries.length + " pages")
+      : "";
+    $("d-empty-msg").textContent = entries.length ? "No pages match these filters." : "Your diary has no pages yet.";
+    $("d-empty-new").hidden = entries.length > 0;
+    if (!has) return;
+    dState.index = Math.max(0, Math.min(dState.index, list.length - 1));
+    renderPage(list);
+  }
+
+  function turnTo(n) {
+    const list = getDiaryList();
+    if (dState.busy || n < 0 || n >= list.length || n === dState.index) return;
+    const dir = n > dState.index ? "next" : "prev";
+    if (reduceMotion()) { dState.index = n; renderPage(list); return; }
+    dState.busy = true;
+    const sheet = $("sheet");
+    sheet.className = "sheet out-" + dir;
+    setTimeout(() => {
+      dState.index = n;
+      renderPage();
+      sheet.className = "sheet in-" + dir;
+      setTimeout(() => { sheet.className = "sheet"; dState.busy = false; }, 280);
+    }, 220);
+  }
+  $("prev").addEventListener("click", () => turnTo(dState.index - 1));
+  $("next").addEventListener("click", () => turnTo(dState.index + 1));
+  function jump() {
+    const v = parseInt($("jump").value, 10);
+    if (!isNaN(v)) turnTo(Math.max(1, Math.min(v, getDiaryList().length)) - 1);
+  }
+  $("jump-go").addEventListener("click", jump);
+  $("jump").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); jump(); } });
+
+  document.addEventListener("keydown", (e) => {
+    if (currentView !== "diary" || document.querySelector("dialog[open]")) return;
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+    if (e.key === "ArrowRight") turnTo(dState.index + 1);
+    if (e.key === "ArrowLeft") turnTo(dState.index - 1);
+  });
+  let touchX = null, touchY = null;
+  $("book").addEventListener("touchstart", (e) => { touchX = e.touches[0].clientX; touchY = e.touches[0].clientY; }, { passive: true });
+  $("book").addEventListener("touchend", (e) => {
+    if (touchX == null) return;
+    const dx = e.changedTouches[0].clientX - touchX, dy = e.changedTouches[0].clientY - touchY;
+    touchX = touchY = null;
+    if (Math.abs(dx) > 60 && Math.abs(dy) < 50) turnTo(dState.index + (dx < 0 ? 1 : -1));
+  }, { passive: true });
+
+  /* menu bar: sort + filters (keep the same page when possible) */
+  function changeView(fn) {
+    const cur = currentEntry();
+    fn();
+    const list = getDiaryList();
+    const i = cur ? list.indexOf(cur) : -1;
+    dState.index = i >= 0 ? i : 0;
+    renderDiary();
+  }
+  fillSelect($("d-sort"), D_SORTS, "newest");
+  fillSelect($("d-rank"), [["", "All ranks"]].concat(RANKS.map((r) => [r, "Rank " + r])), "");
+  $("d-sort").addEventListener("change", () => changeView(() => { dState.sort = $("d-sort").value; }));
+  $("d-genre").addEventListener("change", () => changeView(() => { dState.genre = $("d-genre").value; }));
+  $("d-rank").addEventListener("change", () => changeView(() => { dState.rank = $("d-rank").value; }));
+  $("d-star").addEventListener("change", () => changeView(() => { dState.starOnly = $("d-star").checked; }));
+
+  function openDiaryAt(id) {
+    let list = getDiaryList();
+    if (!list.some((e) => e.id === id)) { dState.genre = ""; dState.rank = ""; dState.starOnly = false; list = getDiaryList(); }
+    dState.index = Math.max(0, list.findIndex((e) => e.id === id));
+    go("diary");
+  }
+
+  /* contents */
+  $("d-contents").addEventListener("click", () => {
+    const ol = $("contents-list");
+    ol.textContent = "";
+    getDiaryList().forEach((e, i) => {
+      const li = el("li");
+      const b = el("button");
+      b.type = "button";
+      b.appendChild(el("span", "num", (i + 1) + "."));
+      b.appendChild(el("span", "name", e.title));
+      b.appendChild(el("span", "mini r-" + e.rank, e.rank));
+      b.addEventListener("click", () => { $("contents-dialog").close(); turnTo(i); });
+      li.appendChild(b);
+      ol.appendChild(li);
+    });
+    $("contents-dialog").showModal();
+  });
+  $("contents-close").addEventListener("click", () => $("contents-dialog").close());
+
+  /* confirm dialog */
+  function confirmBox(msg, okLabel) {
+    return new Promise((resolve) => {
+      const d = $("confirm-dialog");
+      let done = false;
+      $("confirm-msg").textContent = msg;
+      $("confirm-ok").textContent = okLabel || "DELETE";
+      const finish = (v) => { if (done) return; done = true; d.close(); resolve(v); };
+      $("confirm-ok").onclick = () => finish(true);
+      $("confirm-cancel").onclick = () => finish(false);
+      d.onclose = () => { if (!done) { done = true; resolve(false); } };
+      d.showModal();
+      $("confirm-cancel").focus();
+    });
+  }
+
+  $("d-delete").addEventListener("click", async () => {
+    const e = currentEntry();
+    if (!e) return;
+    if (!(await confirmBox("Delete “" + e.title + "” from your diary? This cannot be undone."))) return;
+    const idx = entries.indexOf(e);
+    entries.splice(idx, 1);
+    if (!saveEntries()) { entries.splice(idx, 0, e); toast("Could not save the change."); return; }
+    toast("Page deleted.");
+    renderDiary();
+  });
+  $("d-edit").addEventListener("click", () => { const e = currentEntry(); if (e) openEntryForm(e); });
+  $("d-new").addEventListener("click", () => openEntryForm(null));
+  $("d-empty-new").addEventListener("click", () => openEntryForm(null));
+
+  /* =====================================================
+     entry form (new page + edit page)
+     ===================================================== */
+  const form = { editingId: null, pendingWatchId: null, image: "" };
+
+  const picker = $("rank-picker");
+  RANKS.forEach((r) => {
+    const input = document.createElement("input");
+    input.type = "radio"; input.name = "rank"; input.id = "rank-" + r; input.value = r;
+    const label = el("label", "r-" + r, r);
+    label.htmlFor = input.id;
+    picker.appendChild(input); picker.appendChild(label);
+  });
+  fillSelect($("anime-status"), STATUS.map((s) => [s.value, s.label]), "completed");
+  fillSelect($("manga-status"), STATUS.map((s) => [s.value, s.labelManga || s.label]), "na");
+
+  function setCover(dataUrl) {
+    form.image = dataUrl || "";
+    const pick = $("cover-pick");
+    pick.style.backgroundImage = form.image ? 'url("' + form.image + '")' : "";
+    pick.classList.toggle("has-img", !!form.image);
+    $("remove-img").hidden = !form.image;
+  }
+  $("remove-img").addEventListener("click", () => setCover(""));
+  $("image-input").addEventListener("change", (ev) => {
+    const file = ev.target.files && ev.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const MAX = 600;
+        const scale = Math.min(1, MAX / Math.max(img.width, img.height));
+        const c = document.createElement("canvas");
+        c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        setCover(c.toDataURL("image/jpeg", 0.8));
+      };
+      img.onerror = () => { $("error").textContent = "That file could not be read as an image."; };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+    ev.target.value = "";
+  });
+
+  function openEntryForm(entry, pre) {
+    pre = pre || {};
+    $("entry-form").reset();
+    form.editingId = entry ? entry.id : null;
+    form.pendingWatchId = pre.pendingWatchId || null;
+    const d = entry || {
+      title: pre.title || "", rank: "S", anime: "completed", manga: "na", review: "", genre: pre.genre || [],
+      image: "", score: null, finished: "", animeProgress: "", mangaProgress: "", by: pre.by || ""
+    };
+    $("title").value = d.title;
+    $("rank-" + d.rank).checked = true;
+    $("anime-status").value = d.anime;
+    $("manga-status").value = d.manga;
+    $("review").value = d.review;
+    $("genre").value = d.genre.join(" / ");
+    $("score").value = d.score == null ? "" : d.score;
+    $("finished").value = d.finished;
+    $("anime-progress").value = d.animeProgress;
+    $("manga-progress").value = d.mangaProgress;
+    $("by").value = d.by;
+    setCover(d.image);
+    $("entry-heading").textContent = entry ? "EDIT PAGE" : "NEW PAGE";
+    $("save-btn").textContent = entry ? "SAVE CHANGES" : "ADD TO DIARY";
+    $("from-list").hidden = !form.pendingWatchId;
+    $("error").textContent = "";
+    $("more").open = !!(d.score != null || d.finished || d.animeProgress || d.mangaProgress || d.by);
+    $("entry-dialog").showModal();
+    $("title").focus();
+  }
+  $("cancel-btn").addEventListener("click", () => $("entry-dialog").close());
+  $("entry-dialog").addEventListener("close", () => { form.editingId = null; form.pendingWatchId = null; });
+
+  $("entry-form").addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    const title = $("title").value.trim();
+    if (!title) { $("error").textContent = "Please enter a title."; return; }
+    let score = $("score").value === "" ? null : Number($("score").value);
+    if (score != null && (isNaN(score) || score < 0 || score > 10)) { $("error").textContent = "Score must be between 0 and 10."; return; }
+
+    const data = {
+      title,
+      rank: document.querySelector('input[name="rank"]:checked').value,
+      anime: $("anime-status").value,
+      manga: $("manga-status").value,
+      review: $("review").value.trim(),
+      genre: normGenres($("genre").value),
+      image: form.image,
+      score,
+      finished: $("finished").value,
+      animeProgress: $("anime-progress").value.trim(),
+      mangaProgress: $("manga-progress").value.trim(),
+      by: $("by").value.trim()
+    };
+
+    let savedId;
+    const wasEditing = !!form.editingId;
+    if (form.editingId) {
+      const idx = entries.findIndex((e) => e.id === form.editingId);
+      if (idx < 0) { $("entry-dialog").close(); return; }
+      const old = entries[idx];
+      entries[idx] = normEntry(Object.assign({}, old, data));
+      if (!saveEntries()) { entries[idx] = old; $("error").textContent = "Browser storage is full. Try a smaller image or fewer pages."; return; }
+      savedId = old.id;
+    } else {
+      const entry = normEntry(Object.assign({ id: uid(), starred: false, added: Date.now() }, data));
+      entries.unshift(entry);
+      if (!saveEntries()) { entries.shift(); $("error").textContent = "Browser storage is full. Try a smaller image or fewer pages."; return; }
+      savedId = entry.id;
+      if (form.pendingWatchId) {
+        const wid = form.pendingWatchId;
+        watch = watch.filter((w) => w.id !== wid);
+        saveWatch();
+      }
+    }
+    $("entry-dialog").close();
+    openDiaryAt(savedId);
+    toast(wasEditing ? "Changes saved." : "Page added.");
+  });
+
+  /* =====================================================
+     TO WATCH / READ list
+     ===================================================== */
+  const wState = { sort: "priority", genre: "", mode: null, editingId: null };
+  const W_SORTS = [["priority", "Priority"], ["newest", "Newest first"], ["title", "Title (A to Z)"], ["genre", "Genre (A to Z)"], ["by", "Recommended by"]];
+  const W_CMP = {
+    priority: (a, b) => PRIORITY[a.priority] - PRIORITY[b.priority] || b.added - a.added,
+    newest: (a, b) => b.added - a.added,
+    title: byTitle,
+    genre: (a, b) => genreKey(a).localeCompare(genreKey(b)) || byTitle(a, b),
+    by: (a, b) => (a.by ? 0 : 1) - (b.by ? 0 : 1) || a.by.localeCompare(b.by) || byTitle(a, b)
+  };
+  fillSelect($("w-sort"), W_SORTS, "priority");
+  $("w-sort").addEventListener("change", () => { wState.sort = $("w-sort").value; renderWatch(); });
+  $("w-genre").addEventListener("change", () => { wState.genre = $("w-genre").value; renderWatch(); });
+
+  function setMode(mode) {
+    wState.mode = wState.mode === mode ? null : mode;
+    renderWatch();
+  }
+  $("w-edit").addEventListener("click", () => setMode("edit"));
+  $("w-delete").addEventListener("click", () => setMode("delete"));
+  $("w-mode-cancel").addEventListener("click", () => { wState.mode = null; renderWatch(); });
+
+  function renderWatch() {
+    wState.genre = fillGenreSelect($("w-genre"), watch, wState.genre);
+    $("w-sort").value = wState.sort;
+    const list = watch.filter((w) => !wState.genre || hasGenre(w, wState.genre)).sort(W_CMP[wState.sort]);
+
+    $("w-edit").setAttribute("aria-pressed", String(wState.mode === "edit"));
+    $("w-delete").setAttribute("aria-pressed", String(wState.mode === "delete"));
+    $("w-edit").classList.toggle("on", wState.mode === "edit");
+    $("w-delete").classList.toggle("on", wState.mode === "delete");
+    $("w-banner").hidden = !wState.mode;
+    $("w-banner-text").textContent = wState.mode === "edit" ? "Edit mode: click an item to edit it."
+      : wState.mode === "delete" ? "Delete mode: click an item to delete it." : "";
+    $("w-count").textContent = watch.length ? (list.length === watch.length ? watch.length + (watch.length === 1 ? " item" : " items") : list.length + " of " + watch.length + " items") : "";
+
+    const ul = $("watch-list");
+    ul.textContent = "";
+    list.forEach((w) => {
+      const li = el("li", "watch-item" + (wState.mode ? " pickable " + wState.mode : ""));
+      li.dataset.id = w.id;
+      if (wState.mode) {
+        li.tabIndex = 0;
+        li.setAttribute("role", "button");
+        li.setAttribute("aria-label", (wState.mode === "edit" ? "Edit " : "Delete ") + w.title);
+      }
+      li.appendChild(el("span", "pchip p-" + w.priority, PRIORITY_LABEL[w.priority]));
+      const main = el("div", "wmain");
+      main.appendChild(el("span", "wtitle", w.title));
+      if (w.genre.length) {
+        const tags = el("div", "tags");
+        w.genre.forEach((g) => tags.appendChild(el("span", "tag", g)));
+        main.appendChild(tags);
+      }
+      if (w.by) main.appendChild(el("span", "byline", "Recommended by " + w.by));
+      li.appendChild(main);
+      if (!wState.mode) {
+        const b = el("button", "btn small secondary move-btn", "MOVE TO DIARY");
+        b.type = "button";
+        li.appendChild(b);
+      }
+      ul.appendChild(li);
+    });
+    $("w-empty").hidden = list.length > 0;
+    $("w-empty-msg").textContent = watch.length ? "No items match this genre." : "Nothing on your list yet. Add the first one above.";
+  }
+
+  function rowAction(li) {
+    const w = watch.find((x) => x.id === li.dataset.id);
+    if (!w) return;
+    if (wState.mode === "edit") startWatchEdit(w);
+    else if (wState.mode === "delete") deleteWatch(w);
+  }
+  $("watch-list").addEventListener("click", (ev) => {
+    const li = ev.target.closest(".watch-item");
+    if (!li) return;
+    const w = watch.find((x) => x.id === li.dataset.id);
+    if (!w) return;
+    if (ev.target.closest(".move-btn")) { moveToDiary(w); return; }
+    if (wState.mode) rowAction(li);
+  });
+  $("watch-list").addEventListener("keydown", (ev) => {
+    if ((ev.key === "Enter" || ev.key === " ") && wState.mode) {
+      const li = ev.target.closest(".watch-item");
+      if (li) { ev.preventDefault(); rowAction(li); }
+    }
+  });
+
+  async function deleteWatch(w) {
+    if (!(await confirmBox("Delete “" + w.title + "” from your to-watch list?"))) return;
+    const idx = watch.indexOf(w);
+    watch.splice(idx, 1);
+    if (!saveWatch()) { watch.splice(idx, 0, w); toast("Could not save the change."); return; }
+    wState.mode = null;
+    toast("Item deleted.");
+    renderWatch();
+  }
+
+  function resetWatchForm() {
+    $("watch-form").reset();
+    wState.editingId = null;
+    $("w-form-title").textContent = "ADD TO THE LIST";
+    $("w-save").textContent = "ADD";
+    $("w-cancel").hidden = true;
+    $("w-error").textContent = "";
+  }
+  function startWatchEdit(w) {
+    wState.mode = null;
+    wState.editingId = w.id;
+    $("w-title").value = w.title;
+    $("w-genre-in").value = w.genre.join(" / ");
+    $("w-by").value = w.by;
+    $("w-priority").value = w.priority;
+    $("w-form-title").textContent = "EDIT ITEM";
+    $("w-save").textContent = "SAVE CHANGES";
+    $("w-cancel").hidden = false;
+    $("w-error").textContent = "";
+    renderWatch();
+    $("watch-form").scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "center" });
+    $("w-title").focus();
+  }
+  $("w-cancel").addEventListener("click", resetWatchForm);
+
+  $("watch-form").addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    const title = $("w-title").value.trim();
+    if (!title) { $("w-error").textContent = "Please enter a title."; return; }
+    const data = { title, genre: normGenres($("w-genre-in").value), by: $("w-by").value.trim(), priority: $("w-priority").value };
+    if (wState.editingId) {
+      const idx = watch.findIndex((w) => w.id === wState.editingId);
+      if (idx >= 0) {
+        const old = watch[idx];
+        watch[idx] = normWatch(Object.assign({}, old, data));
+        if (!saveWatch()) { watch[idx] = old; $("w-error").textContent = "Browser storage is full."; return; }
+      }
+    } else {
+      const item = normWatch(Object.assign({ id: uid(), added: Date.now() }, data));
+      watch.unshift(item);
+      if (!saveWatch()) { watch.shift(); $("w-error").textContent = "Browser storage is full."; return; }
+    }
+    resetWatchForm();
+    renderWatch();
+  });
+
+  function moveToDiary(w) {
+    openEntryForm(null, { title: w.title, genre: w.genre, by: w.by, pendingWatchId: w.id });
+  }
+  function openWatchAt(id) {
+    wState.genre = "";
+    wState.mode = null;
+    go("watch");
+    const li = document.querySelector('.watch-item[data-id="' + id + '"]');
+    if (li) {
+      li.scrollIntoView({ block: "center" });
+      li.classList.add("flash");
+      setTimeout(() => li.classList.remove("flash"), 1700);
+    }
+  }
+
+  /* =====================================================
+     backup: export / import
+     ===================================================== */
+  $("export-btn").addEventListener("click", () => {
+    const payload = { app: "anime-diary", version: 2, exported: new Date().toISOString(), entries, watch };
+    const blob = new Blob([JSON.stringify(payload)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "anime-diary-backup-" + new Date().toISOString().slice(0, 10) + ".json";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    toast("Backup downloaded.");
+  });
+  $("import-btn").addEventListener("click", () => $("import-file").click());
+  $("import-file").addEventListener("change", (ev) => {
+    const file = ev.target.files && ev.target.files[0];
+    ev.target.value = "";
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async () => {
+      let data;
+      try { data = JSON.parse(reader.result); } catch (e) { toast("That file is not a valid backup."); return; }
+      const rawE = Array.isArray(data) ? data : (data && data.entries);
+      const rawW = data && !Array.isArray(data) ? data.watch : [];
+      if (!Array.isArray(rawE) && !Array.isArray(rawW)) { toast("That file is not a valid backup."); return; }
+      const newE = (rawE || []).map(normEntry).filter(Boolean);
+      const newW = (rawW || []).map(normWatch).filter(Boolean);
+      if (!newE.length && !newW.length) { toast("The backup has no usable entries."); return; }
+      const ok = await confirmBox(
+        "Replace your current " + entries.length + " diary pages and " + watch.length + " to-watch items with the backup (" +
+        newE.length + " pages, " + newW.length + " items)?", "REPLACE");
+      if (!ok) return;
+      const oldE = entries, oldW = watch;
+      entries = newE; watch = newW;
+      if (!saveEntries() || !saveWatch()) {
+        entries = oldE; watch = oldW; saveEntries(); saveWatch();
+        toast("Backup is too large for browser storage."); return;
+      }
+      dState.index = 0;
+      renderHome();
+      toast("Backup restored.");
+    };
+    reader.readAsText(file);
+  });
+
+  /* =====================================================
+     share card (PNG)
+     ===================================================== */
+  function loadImage(src) {
+    return new Promise((resolve) => {
+      if (!src) return resolve(null);
+      const i = new Image();
+      i.onload = () => resolve(i);
+      i.onerror = () => resolve(null);
+      i.src = src;
+    });
+  }
+  function fit(ctx, text, maxW) {
+    if (ctx.measureText(text).width <= maxW) return text;
+    while (text.length > 1 && ctx.measureText(text + "…").width > maxW) text = text.slice(0, -1);
+    return text + "…";
+  }
+  async function buildShareCard() {
+    const W = 1080, H = 1400;
+    const c = document.createElement("canvas");
+    c.width = W; c.height = H;
+    const x = c.getContext("2d");
+    try { await Promise.all([document.fonts.load("80px Bangers"), document.fonts.load('28px "Special Elite"')]); } catch (e) { /* fallback fonts */ }
+    const DISP = "Bangers, Impact, sans-serif", BODY = '"Special Elite", "Courier New", monospace';
+    const INK = "#1a1a1a", RED = "#d7263d", RC = { S: "#d7263d", A: "#e6a817", B: "#2e7d4f", C: "#1b4f8a", D: "#6b6b6b" };
+
+    x.fillStyle = "#f4ecd8"; x.fillRect(0, 0, W, H);
+    x.strokeStyle = INK; x.lineWidth = 10; x.strokeRect(24, 24, W - 48, H - 48);
+    x.textAlign = "center"; x.textBaseline = "alphabetic";
+
+    x.font = "112px " + DISP;
+    x.fillStyle = INK; x.fillText("MY ANIME DIARY", W / 2 + 5, 170 + 5);
+    x.fillStyle = RED; x.fillText("MY ANIME DIARY", W / 2, 170);
+    x.font = "26px " + BODY; x.fillStyle = "#5f5a50";
+    x.fillText(new Date().toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" }), W / 2, 220);
+
+    const a = countStatus("anime"), m = countStatus("manga");
+    const tot = (cc) => cc.completed + cc.uptodate + cc.dropped + cc.current;
+    const boxes = [["PAGES", entries.length], ["ANIME", tot(a)], ["MANGA", tot(m)]];
+    boxes.forEach((b, i) => {
+      const bx = 70 + i * 322, by = 260, bw = 296, bh = 170;
+      x.fillStyle = INK; x.fillRect(bx + 6, by + 6, bw, bh);
+      x.fillStyle = "#fffaf0"; x.fillRect(bx, by, bw, bh);
+      x.strokeStyle = INK; x.lineWidth = 5; x.strokeRect(bx, by, bw, bh);
+      x.fillStyle = RED; x.font = "34px " + DISP; x.fillText(b[0], bx + bw / 2, by + 52);
+      x.fillStyle = INK; x.font = "96px " + DISP; x.fillText(String(b[1]), bx + bw / 2, by + 140);
+    });
+
+    RANKS.forEach((r, i) => {
+      const cx = 140 + i * 200, cy = 520;
+      x.fillStyle = INK; x.fillRect(cx - 40 + 4, cy - 40 + 4, 80, 80);
+      x.fillStyle = RC[r]; x.fillRect(cx - 40, cy - 40, 80, 80);
+      x.strokeStyle = INK; x.lineWidth = 5; x.strokeRect(cx - 40, cy - 40, 80, 80);
+      x.fillStyle = r === "A" ? INK : "#fff"; x.font = "56px " + DISP; x.fillText(r, cx, cy + 20);
+      x.fillStyle = INK; x.font = "34px " + BODY;
+      x.fillText("× " + entries.filter((e) => e.rank === r).length, cx, cy + 84);
+    });
+
+    const tg = topGenres(4);
+    x.fillStyle = INK; x.font = "28px " + BODY;
+    x.fillText(tg.length ? "Top genres: " + tg.map((g) => g.name).join(" · ") : "Top genres: add some to your pages", W / 2, 665);
+
+    x.fillStyle = RED; x.font = "52px " + DISP;
+    x.fillText("TOP PICKS", W / 2, 750);
+    const picks = entries.slice().sort((p, q) => rankIdx(p.rank) - rankIdx(q.rank) || (q.starred ? 1 : 0) - (p.starred ? 1 : 0) ||
+      (q.score == null ? -1 : q.score) - (p.score == null ? -1 : p.score) || q.added - p.added).slice(0, 4);
+    if (!picks.length) {
+      x.fillStyle = "#5f5a50"; x.font = "28px " + BODY;
+      x.fillText("Add pages to your diary and your best-ranked ones show up here.", W / 2, 900);
+    } else {
+      const imgs = await Promise.all(picks.map((p) => loadImage(p.image)));
+      const cw = 220, ch = 330, gap = 30;
+      const startX = (W - (picks.length * cw + (picks.length - 1) * gap)) / 2;
+      picks.forEach((p, i) => {
+        const px = startX + i * (cw + gap), py = 790;
+        x.fillStyle = INK; x.fillRect(px + 6, py + 6, cw, ch);
+        x.fillStyle = "#e8dcc0"; x.fillRect(px, py, cw, ch);
+        if (imgs[i]) {
+          const ir = imgs[i].width / imgs[i].height, br = cw / ch;
+          let sw = imgs[i].width, sh = imgs[i].height, sx = 0, sy = 0;
+          if (ir > br) { sw = sh * br; sx = (imgs[i].width - sw) / 2; } else { sh = sw / br; sy = (imgs[i].height - sh) / 2; }
+          x.drawImage(imgs[i], sx, sy, sw, sh, px, py, cw, ch);
+        } else {
+          x.fillStyle = "#6b6b6b"; x.font = "30px " + DISP; x.fillText("NO IMAGE", px + cw / 2, py + ch / 2);
+        }
+        x.strokeStyle = INK; x.lineWidth = 5; x.strokeRect(px, py, cw, ch);
+        x.fillStyle = RC[p.rank]; x.fillRect(px - 8, py - 12, 54, 54);
+        x.strokeRect(px - 8, py - 12, 54, 54);
+        x.fillStyle = p.rank === "A" ? INK : "#fff"; x.font = "40px " + DISP; x.fillText(p.rank, px + 19, py + 28);
+        x.fillStyle = INK; x.font = "22px " + BODY;
+        x.fillText(fit(x, p.title, cw + 10), px + cw / 2, py + ch + 40);
+        if (p.score != null) { x.fillStyle = "#5f5a50"; x.font = "20px " + BODY; x.fillText(p.score + " / 10", px + cw / 2, py + ch + 68); }
+      });
+    }
+    x.fillStyle = "#5f5a50"; x.font = "22px " + BODY;
+    x.fillText("Made with my anime diary", W / 2, H - 56);
+    return c;
+  }
+  let shareCanvas = null;
+  $("share-btn").addEventListener("click", async () => {
+    $("share-btn").disabled = true;
+    try {
+      shareCanvas = await buildShareCard();
+      const wrap = $("share-canvas-wrap");
+      wrap.textContent = "";
+      wrap.appendChild(shareCanvas);
+      $("share-dialog").showModal();
+    } catch (e) { toast("Could not build the card."); }
+    $("share-btn").disabled = false;
+  });
+  $("share-download").addEventListener("click", () => {
+    if (!shareCanvas) return;
+    shareCanvas.toBlob((blob) => {
+      if (!blob) { toast("Could not create the image."); return; }
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "my-anime-diary.png";
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    }, "image/png");
+  });
+  $("share-close").addEventListener("click", () => $("share-dialog").close());
+
+  /* =====================================================
+     start
+     ===================================================== */
+  show(location.hash.slice(1) || "home");
+})();
+</script>
+</body>
+</html>
